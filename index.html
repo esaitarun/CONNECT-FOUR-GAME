@@ -1,0 +1,191 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Connect 4 Pro - Grid Mode</title>
+    <style>
+        :root {
+            --board-blue: #2e52af;
+            --grid-line: #1e3799;
+            --bg-dark: #0f172a;
+            --red-coin: #e74c3c;
+            --yellow-coin: #f1c40f;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            font-family: sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            color: white;
+        }
+
+        .game-container { text-align: center; }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        /* THE GRID BOARD */
+        .board-frame {
+            display: grid;
+            grid-template-columns: repeat(7, 70px);
+            grid-template-rows: repeat(6, 70px);
+            background-color: var(--board-blue);
+            padding: 10px;
+            border: 8px solid var(--board-blue);
+            border-radius: 10px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+        }
+
+        /* GRID LINES (Vertical & Horizontal) */
+        .cell {
+            border: 1px solid var(--grid-line);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        /* CIRCLE HOLES */
+        .circle {
+            width: 55px;
+            height: 55px;
+            background-color: var(--bg-dark);
+            border-radius: 50%;
+            box-shadow: inset 0 5px 10px rgba(0,0,0,0.5);
+            transition: 0.3s;
+        }
+
+        /* COINS */
+        .red-coin { background: radial-gradient(circle at 30% 30%, #ff5e57, #c0392b); animation: drop 0.4s; }
+        .yellow-coin { background: radial-gradient(circle at 30% 30%, #ffdd59, #f39c12); animation: drop 0.4s; }
+
+        @keyframes drop {
+            from { transform: translateY(-300px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        #reset-btn {
+            padding: 10px 20px;
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+            display: flex; justify-content: center; align-items: center; z-index: 10;
+        }
+        .hidden { display: none; }
+        .result-box { background: white; padding: 30px; border-radius: 10px; color: black; text-align: center; }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="info-panel">
+            <h2 id="status">Red's Turn</h2>
+            <button id="reset-btn" onclick="resetGame()">Reset</button>
+        </div>
+
+        <div id="board" class="board-frame"></div>
+    </div>
+
+    <div id="overlay" class="overlay hidden">
+        <div class="result-box">
+            <h1 id="winner-text">Winner!</h1>
+            <button id="reset-btn" onclick="resetGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const ROWS = 6;
+        const COLS = 7;
+        let board = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+        let currentPlayer = 1; 
+        let active = true;
+
+        const boardUI = document.getElementById('board');
+        const statusUI = document.getElementById('status');
+        const overlay = document.getElementById('overlay');
+
+        function createBoard() {
+            boardUI.innerHTML = '';
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.onclick = () => makeMove(c);
+                    
+                    const circle = document.createElement('div');
+                    circle.className = 'circle';
+                    circle.id = `c-${r}-${c}`;
+                    
+                    cell.appendChild(circle);
+                    boardUI.appendChild(cell);
+                }
+            }
+        }
+
+        function makeMove(c) {
+            if (!active) return;
+
+            for (let r = ROWS - 1; r >= 0; r--) {
+                if (board[r][c] === 0) {
+                    board[r][c] = currentPlayer;
+                    const circle = document.getElementById(`c-${r}-${c}`);
+                    circle.classList.add(currentPlayer === 1 ? 'red-coin' : 'yellow-coin');
+
+                    if (checkWin(r, c)) {
+                        active = false;
+                        document.getElementById('winner-text').innerText = (currentPlayer === 1 ? "RED" : "YELLOW") + " WINS!";
+                        overlay.classList.remove('hidden');
+                    } else {
+                        currentPlayer = currentPlayer === 1 ? 2 : 1;
+                        statusUI.innerText = (currentPlayer === 1 ? "Red" : "Yellow") + "'s Turn";
+                        statusUI.style.color = currentPlayer === 1 ? "#e74c3c" : "#f1c40f";
+                    }
+                    return;
+                }
+            }
+        }
+
+        function checkWin(r, c) {
+            const directions = [[0,1],[1,0],[1,1],[1,-1]];
+            return directions.some(([dr, dc]) => {
+                let count = 1;
+                [[dr, dc], [-dr, -dc]].forEach(([tr, tc]) => {
+                    let row = r + tr, col = c + tc;
+                    while(row >= 0 && row < ROWS && col >= 0 && col < COLS && board[row][col] === currentPlayer) {
+                        count++; row += tr; col += tc;
+                    }
+                });
+                return count >= 4;
+            });
+        }
+
+        function resetGame() {
+            board = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+            currentPlayer = 1;
+            active = true;
+            statusUI.innerText = "Red's Turn";
+            statusUI.style.color = "#e74c3c";
+            overlay.classList.add('hidden');
+            createBoard();
+        }
+
+        createBoard();
+    </script>
+</body>
+</html>
